@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Spain Winter • iOS Split & Scan</title>
+  <title>Spain Winter • Swipe & Split</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
@@ -68,9 +68,9 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 86'%3E%3Cpath fill='%23050C17' d='M0 86V62h18V45l9-12 9 12v17h14V38h6V24l4-10 4 10v14h6v24h16V50h22v12h14V32c0-10 14-10 14 0v30h12V42h10V20l7-14 7 14v22h10v20h18V48h26v14h15V35l11-15 11 15v27h16V44h18v18h14V28h8V14l5-9 5 9v14h8v34h20V52h24v10h18V40l10-12 10 12v22h22v24H0z'/%3E%3C/svg%3E");
     }
 
-    /* Native iOS Spring Physics & Tactile Feedback */
+    /* Native iOS Spring Physics */
     .ios-spring {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease;
     }
     .ios-spring:active {
       transform: scale(0.96);
@@ -89,15 +89,34 @@
 
     /* iOS Frosted Translucent Glass Cards */
     .ios-card {
-      background: rgba(255, 255, 255, 0.93);
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(22px) saturate(180%);
       -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border-radius: 26px;
-      border: 1px solid rgba(255, 255, 255, 0.78);
-      box-shadow: 0 8px 28px rgba(5, 12, 24, 0.16);
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 10px 30px rgba(5, 12, 24, 0.18);
     }
 
-    /* Smooth View Transitions */
+    /* Swipeable Horizontal Card Deck (Apple Wallet / iOS Carousel Feel) */
+    .swipe-deck {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      gap: 12px;
+      padding: 4px 16px 12px 16px;
+      margin: 0 -14px;
+    }
+    .swipe-deck::-webkit-scrollbar { display: none; }
+    .swipe-deck { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .swipe-slide {
+      flex: 0 0 92%;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+    }
+
     .view-enter {
       animation: iosSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -106,7 +125,6 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    /* iOS Bottom Sheet Animation */
     .sheet-enter {
       animation: sheetRise 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -125,7 +143,7 @@
   <canvas id="snowCanvas"></canvas>
   <div class="spain-skyline"></div>
 
-  <!-- iOS TRANSLUCENT TOP BAR WITH SAFE-AREA -->
+  <!-- iOS TRANSLUCENT TOP BAR -->
   <header class="sticky top-0 z-30 bg-slate-950/75 backdrop-blur-2xl border-b border-white/15 text-white pt-[env(safe-area-inset-top)]">
     <div class="max-w-md mx-auto px-4 pt-2.5 pb-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -152,13 +170,12 @@
         </div>
       </div>
 
-      <!-- CURRENCY SEGMENTED PILL -->
       <button id="currencyToggleBtn" onclick="toggleGlobalCurrency()" class="ios-spring bg-white text-slate-950 px-3 py-2 rounded-2xl text-xs font-extrabold tracking-tight shrink-0 shadow">
         € → AED
       </button>
     </div>
 
-    <!-- iOS SEGMENTED AVATAR SWITCHER -->
+    <!-- iOS AVATAR SWITCHER -->
     <div class="max-w-md mx-auto px-4 pb-2.5 pt-0.5">
       <div class="flex items-center justify-between mb-1">
         <span class="text-[10px] font-bold uppercase tracking-wider text-sky-200/75">Active Traveler</span>
@@ -175,162 +192,249 @@
 
     <!-- VIEW 1: BILLS & TAP-TO-CLAIM -->
     <section id="view-bills" class="view-enter space-y-3">
-      <!-- Filter Pills + Quick Split Helper -->
-      <div class="flex items-center gap-2">
-        <div id="dayPillsStrip" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
-      </div>
+      <div id="dayPillsStrip" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
       <div id="billsFeed" class="space-y-3"></div>
     </section>
 
-    <!-- VIEW 2: ZERO-FATIGUE 1-TAP UPLOAD & OCR -->
-    <section id="view-scan" class="hidden view-enter space-y-3.5">
-      <div class="ios-card p-4 space-y-3.5">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Quick Bill Upload</h2>
-            <p class="text-xs font-semibold text-emerald-600">Snap receipt → auto-extracts & posts fast</p>
-          </div>
-          <button onclick="loadSampleSpanishTab()" class="ios-spring px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">
-            ✍️ Sample
-          </button>
-        </div>
-
-        <!-- ZERO-FATIGUE DUAL INPUT: DIRECT CAMERA OR PHOTO LIBRARY -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <label class="ios-spring btn-mint py-4 px-3 rounded-3xl flex flex-col items-center justify-center gap-1 cursor-pointer text-center">
-            <span class="text-2xl">📷</span>
-            <span class="text-sm font-extrabold">Take Photo</span>
-            <span class="text-[10px] font-semibold opacity-90">Opens iPhone Camera</span>
-            <input type="file" accept="image/*" capture="environment" onchange="handleReceiptPhoto(event)" class="hidden" />
-          </label>
-
-          <label class="ios-spring bg-slate-900 text-white py-4 px-3 rounded-3xl flex flex-col items-center justify-center gap-1 cursor-pointer text-center shadow-md">
-            <span class="text-2xl">🖼️</span>
-            <span class="text-sm font-extrabold">Photo Library</span>
-            <span class="text-[10px] font-semibold text-slate-300">Pick saved screenshot</span>
-            <input type="file" accept="image/*" onchange="handleReceiptPhoto(event)" class="hidden" />
-          </label>
-        </div>
-
-        <!-- ZERO-FATIGUE 1-TAP QUICK TOTAL MODE (NO ITEM TYPING NEEDED) -->
-        <div class="p-3 rounded-2xl bg-slate-100/90 flex items-center justify-between gap-2">
-          <div>
-            <div class="text-xs font-extrabold text-slate-900">In a rush? Skip itemizing</div>
-            <div class="text-[11px] font-semibold text-slate-500">Enter 1 total amount & split between selected</div>
-          </div>
-          <button type="button" onclick="toggleQuickTotalMode()" id="quickModeBtn" class="ios-spring px-3 py-2 rounded-xl bg-white text-slate-900 text-xs font-extrabold shadow-sm border border-slate-200 shrink-0">
-            ⚡ Quick Total
-          </button>
-        </div>
-
-        <!-- OCR Status Banner -->
-        <div id="scanBanner" class="hidden rounded-2xl p-3 text-xs font-bold text-center"></div>
-        <details id="rawOcrDrawer" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-2.5 text-xs">
-          <summary class="font-bold text-slate-600 cursor-pointer">View Scanned Receipt Text</summary>
-          <pre id="rawOcrText" class="mt-2 whitespace-pre-wrap font-mono text-[11px] text-slate-700 bg-white p-2 rounded-xl border border-slate-100 max-h-32 overflow-y-auto"></pre>
-        </details>
-
-        <!-- Compact iOS Inputs -->
-        <div class="space-y-2.5">
-          <input id="inMerchant" type="text" placeholder="Place name (optional — auto-fills)" class="w-full bg-slate-100 border-2 border-transparent focus:border-emerald-500 focus:bg-white rounded-2xl px-3.5 py-3 text-base font-bold outline-none" />
-
-          <div class="grid grid-cols-3 gap-2">
-            <select id="inDay" class="w-full bg-slate-100 rounded-2xl px-2.5 py-3 text-xs font-extrabold outline-none">
-              <option value="Day 1">Day 1</option>
-              <option value="Day 2">Day 2</option>
-              <option value="Day 3">Day 3</option>
-              <option value="Day 4">Day 4</option>
-              <option value="Day 5">Day 5</option>
-              <option value="Day 6">Day 6</option>
-              <option value="Day 7">Day 7</option>
-              <option value="Day 8">Day 8</option>
-              <option value="Day 9">Day 9</option>
-              <option value="Day 10">Day 10</option>
-              <option value="Pre-Trip">Pre-Trip</option>
-            </select>
-            <select id="inPaidBy" class="w-full bg-slate-100 rounded-2xl px-2.5 py-3 text-xs font-extrabold outline-none"></select>
-            <select id="inCurrency" onchange="renderDraftRows()" class="w-full bg-slate-100 rounded-2xl px-2.5 py-3 text-xs font-extrabold outline-none">
-              <option value="EUR">€ EUR</option>
-              <option value="AED">AED</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Default Split Chips (Saves tapping every item later!) -->
+    <!-- VIEW 2: SWIPEABLE 4-CARD BILL ENTRY DECK (ZERO TYPING FATIGUE) -->
+    <section id="view-scan" class="hidden view-enter space-y-2.5">
+      <!-- Step Dots & Progress Indicator -->
+      <div class="flex items-center justify-between px-1 text-white">
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold uppercase text-slate-500">Auto-assign items to:</span>
-            <button type="button" onclick="selectAllDraftClaimers()" class="text-[11px] font-extrabold text-emerald-600">All 5</button>
-          </div>
-          <div id="draftDefaultClaimers" class="grid grid-cols-5 gap-1.5"></div>
+          <h2 class="text-base font-extrabold tracking-tight">New Bill • Swipe Cards</h2>
+          <p id="billDeckSubtitle" class="text-[11px] font-semibold text-sky-200">Card 1 of 4 • Snap or Tap Mode</p>
         </div>
+        <div id="billDeckDots" class="flex items-center gap-1.5">
+          <button onclick="goBillCard(0)" class="w-6 h-2 rounded-full bg-white transition-all"></button>
+          <button onclick="goBillCard(1)" class="w-2 h-2 rounded-full bg-white/35 transition-all"></button>
+          <button onclick="goBillCard(2)" class="w-2 h-2 rounded-full bg-white/35 transition-all"></button>
+          <button onclick="goBillCard(3)" class="w-2 h-2 rounded-full bg-white/35 transition-all"></button>
+        </div>
+      </div>
 
-        <!-- Itemized Rows OR Quick Single Total -->
-        <div id="itemizedBox" class="space-y-2 pt-1">
+      <!-- HORIZONTAL SWIPEABLE CARD DECK -->
+      <div id="billSwipeDeck" class="swipe-deck" onscroll="onBillDeckScroll()">
+
+        <!-- CARD 1: SNAP RECEIPT OR QUICK TOTAL -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[370px] space-y-4">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase text-slate-500">Items & Prices</span>
-            <button type="button" onclick="addDraftRow()" class="ios-spring px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Row</button>
-          </div>
-          <div id="draftRowsList" class="space-y-2"></div>
-        </div>
-
-        <div id="quickTotalBox" class="hidden space-y-2 pt-1">
-          <label class="block text-[11px] font-bold uppercase text-slate-500">Total Bill Amount</label>
-          <input id="quickTotalInput" type="number" inputmode="decimal" step="0.01" oninput="updateQuickTotalPill()" placeholder="0.00" class="w-full bg-emerald-50 border-2 border-emerald-400 rounded-2xl px-4 py-3.5 text-xl font-black text-slate-900 outline-none" />
-        </div>
-
-        <!-- Big Publish Button -->
-        <button onclick="saveNewBill()" class="ios-spring btn-dark w-full py-4 rounded-2xl text-base font-extrabold flex items-center justify-center gap-2">
-          <span>Post Bill</span>
-          <span id="draftTotalPill" class="px-2.5 py-0.5 rounded-xl bg-emerald-500 text-white text-sm">€0.00</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- VIEW 3: PRE-TRIP BOOKINGS (HOTELS, TRAINS, STADIUM) -->
-    <section id="view-pretrip" class="hidden view-enter space-y-3.5">
-      <div class="ios-card p-4 space-y-3">
-        <div>
-          <h2 class="text-lg font-extrabold text-slate-900">Pre-Trip Bookings</h2>
-          <p class="text-xs font-semibold text-slate-500">Hotels, Renfe trains & stadium tickets already paid</p>
-        </div>
-
-        <div class="space-y-2.5">
-          <input id="preName" type="text" placeholder="e.g. Madrid Hotel / Bernabéu Tickets" class="w-full bg-slate-100 rounded-2xl px-3.5 py-3 text-base font-bold outline-none" />
-
-          <div class="grid grid-cols-3 gap-2">
-            <select id="preType" class="bg-slate-100 rounded-2xl px-2.5 py-3 text-xs font-extrabold outline-none">
-              <option value="🏨 Hotel">🏨 Hotel</option>
-              <option value="🚄 Train">🚄 Train</option>
-              <option value="🏟️ Stadium">🏟️ Stadium</option>
-              <option value="✈️ Transfer">✈️ Transfer</option>
-            </select>
-            <select id="prePayer" class="bg-slate-100 rounded-2xl px-2.5 py-3 text-xs font-extrabold outline-none"></select>
-            <select id="preCurr" class="bg-slate-100 rounded-2xl px-2.5 py-3 text-xs font-extrabold outline-none">
-              <option value="EUR">€ EUR</option>
-              <option value="AED">AED</option>
-            </select>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Step 1 • Scan or Fast Entry</span>
+            <button type="button" onclick="loadSampleSpanishTab()" class="ios-spring px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">
+              ✍️ Sample
+            </button>
           </div>
 
-          <input id="preCost" type="number" inputmode="decimal" step="0.01" placeholder="Total Amount (e.g. 450)" class="w-full bg-slate-100 rounded-2xl px-3.5 py-3 text-base font-bold outline-none" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="ios-spring btn-mint py-5 px-3 rounded-3xl flex flex-col items-center justify-center gap-1 cursor-pointer text-center">
+              <span class="text-3xl">📷</span>
+              <span class="text-sm font-extrabold">Take Photo</span>
+              <span class="text-[10px] font-semibold opacity-90">iPhone Camera</span>
+              <input type="file" accept="image/*" capture="environment" onchange="handleReceiptPhoto(event)" class="hidden" />
+            </label>
 
-          <div>
-            <span class="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Included Travelers:</span>
-            <div id="preMemberToggles" class="grid grid-cols-5 gap-1.5"></div>
+            <label class="ios-spring bg-slate-900 text-white py-5 px-3 rounded-3xl flex flex-col items-center justify-center gap-1 cursor-pointer text-center shadow-md">
+              <span class="text-3xl">🖼️</span>
+              <span class="text-sm font-extrabold">Photo Library</span>
+              <span class="text-[10px] font-semibold text-slate-300">Saved Receipt</span>
+              <input type="file" accept="image/*" onchange="handleReceiptPhoto(event)" class="hidden" />
+            </label>
           </div>
 
-          <button onclick="savePreTripBooking()" class="ios-spring btn-mint w-full py-3.5 rounded-2xl text-base font-extrabold">
-            + Save Pre-Trip Booking
+          <div id="scanBanner" class="hidden rounded-2xl p-3 text-xs font-extrabold text-center"></div>
+
+          <!-- Instant 1-Number Quick Total Box -->
+          <div class="p-3.5 rounded-2xl bg-slate-100/90 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-800">⚡ Or Type 1 Total Amount</span>
+              <button type="button" onclick="toggleBillCurrencyInput()" id="card1CurrToggle" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 text-xs font-black shadow-sm">
+                € EUR
+              </button>
+            </div>
+            <input id="quickTotalInput" type="number" inputmode="decimal" step="0.01" oninput="onQuickTotalTyped()" placeholder="0.00" class="w-full bg-white border-2 border-slate-200 focus:border-emerald-500 rounded-2xl px-4 py-3 text-2xl font-black text-slate-900 outline-none" />
+          </div>
+
+          <button type="button" onclick="goBillCard(1)" class="ios-spring btn-dark w-full py-3.5 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-1.5">
+            <span>Next: Place & Day</span>
+            <span>→</span>
           </button>
         </div>
-      </div>
 
-      <div id="preTripCards" class="space-y-3"></div>
+        <!-- CARD 2: PLACE NAME, DAY & WHO PAID (1-TAP CHIPS) -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[370px] space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-[11px] font-extrabold">Step 2 • Place, Day & Payer</span>
+            <span class="text-[11px] font-bold text-slate-400">Swipe ← / →</span>
+          </div>
+
+          <div class="space-y-3.5">
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-500 uppercase mb-1">Place / Restaurant Name</label>
+              <input id="inMerchant" type="text" placeholder="e.g. Tapas Bar / Taxi / Café" class="w-full bg-slate-100 border-2 border-transparent focus:border-emerald-500 focus:bg-white rounded-2xl px-4 py-3 text-base font-extrabold outline-none" />
+              <!-- Quick 1-Tap Preset Place Chips -->
+              <div class="flex gap-1.5 overflow-x-auto no-scrollbar pt-2">
+                <button type="button" onclick="setMerchantPreset('🍽️ Dinner')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">🍽️ Dinner</button>
+                <button type="button" onclick="setMerchantPreset('☕ Café & Churros')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">☕ Café</button>
+                <button type="button" onclick="setMerchantPreset('🚕 Taxi / Uber')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">🚕 Taxi</button>
+                <button type="button" onclick="setMerchantPreset('🛒 Groceries')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">🛒 Groceries</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-500 uppercase mb-1.5">Trip Day</label>
+              <div id="billDayChips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-500 uppercase mb-1.5">Who Paid?</label>
+              <div id="billPayerChips" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="goBillCard(0)" class="ios-spring py-3.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-extrabold">← Back</button>
+            <button type="button" onclick="goBillCard(2)" class="ios-spring btn-dark col-span-2 py-3.5 rounded-2xl text-sm font-extrabold">Next: Items →</button>
+          </div>
+        </div>
+
+        <!-- CARD 3: ITEMIZED LINES (AUTO-FILLED BY OCR OR OPTIONAL) -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[370px] space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">Step 3 • Itemized Lines</span>
+            <button type="button" onclick="addDraftRow()" class="ios-spring px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">+ Add Item</button>
+          </div>
+
+          <details id="rawOcrDrawer" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-2.5 text-xs">
+            <summary class="font-bold text-slate-600 cursor-pointer">View Scanned Receipt Text</summary>
+            <pre id="rawOcrText" class="mt-2 whitespace-pre-wrap font-mono text-[11px] text-slate-700 bg-white p-2 rounded-xl border border-slate-100 max-h-24 overflow-y-auto"></pre>
+          </details>
+
+          <div id="draftRowsList" class="space-y-2 max-h-[210px] overflow-y-auto pr-0.5"></div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button type="button" onclick="goBillCard(1)" class="ios-spring py-3.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-extrabold">← Back</button>
+            <button type="button" onclick="goBillCard(3)" class="ios-spring btn-dark col-span-2 py-3.5 rounded-2xl text-sm font-extrabold">Next: Split & Post →</button>
+          </div>
+        </div>
+
+        <!-- CARD 4: TAP WHO SHARED & POST BILL -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[370px] space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-900 text-[11px] font-extrabold">Step 4 • Split & Post</span>
+            <button type="button" onclick="selectAllDraftClaimers()" class="text-xs font-extrabold text-emerald-600">Select All 5</button>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <span class="block text-[11px] font-extrabold text-slate-500 uppercase mb-2">Tap everyone sharing this bill:</span>
+              <div id="draftDefaultClaimers" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <!-- Live Bill Summary Preview Card -->
+            <div class="p-4 rounded-2xl bg-slate-900 text-white space-y-1.5">
+              <div class="flex items-center justify-between text-xs text-slate-400 font-bold">
+                <span id="reviewCardMeta">Day 1 • Paid by Ahmar</span>
+                <span id="reviewCardSplitCount">5 people</span>
+              </div>
+              <div id="reviewCardTitle" class="text-base font-extrabold truncate">Spain Expense</div>
+              <div class="flex items-baseline justify-between pt-1">
+                <span class="text-xs text-emerald-300 font-bold">Total Amount</span>
+                <span id="draftTotalPill" class="text-2xl font-black text-emerald-400">€0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="goBillCard(2)" class="ios-spring py-4 rounded-2xl bg-slate-100 text-slate-700 text-xs font-extrabold">← Back</button>
+            <button type="button" onclick="saveNewBill()" class="ios-spring btn-mint col-span-2 py-4 rounded-2xl text-base font-black shadow-lg">
+              ✓ Post Bill
+            </button>
+          </div>
+        </div>
+
+      </div>
     </section>
 
-    <!-- VIEW 4: VISUAL ANALYTICS (PIE CHARTS) & SETTLEMENT -->
+    <!-- VIEW 3: SWIPEABLE PRE-TRIP BOOKING CARDS (HOTELS, TRAINS, STADIUM) -->
+    <section id="view-pretrip" class="hidden view-enter space-y-3">
+      <div class="flex items-center justify-between px-1 text-white">
+        <div>
+          <h2 class="text-base font-extrabold tracking-tight">Add Pre-Trip Booking</h2>
+          <p id="preDeckSubtitle" class="text-[11px] font-semibold text-sky-200">Card 1 of 3 • Type & Amount</p>
+        </div>
+        <div id="preDeckDots" class="flex items-center gap-1.5">
+          <button onclick="goPreCard(0)" class="w-6 h-2 rounded-full bg-white transition-all"></button>
+          <button onclick="goPreCard(1)" class="w-2 h-2 rounded-full bg-white/35 transition-all"></button>
+          <button onclick="goPreCard(2)" class="w-2 h-2 rounded-full bg-white/35 transition-all"></button>
+        </div>
+      </div>
+
+      <!-- SWIPEABLE 3-CARD DECK FOR PRE-TRIP -->
+      <div id="preSwipeDeck" class="swipe-deck" onscroll="onPreDeckScroll()">
+
+        <!-- PRE-TRIP CARD 1: CATEGORY & TITLE -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[290px] space-y-3.5">
+          <span class="self-start px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">1 • What did you book?</span>
+
+          <div class="grid grid-cols-4 gap-1.5" id="preTypeChips"></div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-500 uppercase mb-1">Booking Title</label>
+            <input id="preName" type="text" placeholder="e.g. Madrid Hotel / Bernabéu Tickets" class="w-full bg-slate-100 rounded-2xl px-4 py-3 text-base font-extrabold outline-none" />
+          </div>
+
+          <button type="button" onclick="goPreCard(1)" class="ios-spring btn-dark w-full py-3.5 rounded-2xl text-sm font-extrabold">
+            Next: Cost & Who Paid →
+          </button>
+        </div>
+
+        <!-- PRE-TRIP CARD 2: AMOUNT, CURRENCY & PAYER -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[290px] space-y-3.5">
+          <span class="self-start px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">2 • Total Paid & By Whom</span>
+
+          <div class="space-y-3">
+            <div class="flex items-center gap-2">
+              <input id="preCost" type="number" inputmode="decimal" step="0.01" placeholder="0.00" class="flex-1 bg-slate-100 rounded-2xl px-4 py-3 text-2xl font-black outline-none" />
+              <button type="button" onclick="togglePreCurrency()" id="preCurrBtn" class="ios-spring px-4 py-3.5 rounded-2xl bg-slate-900 text-white text-xs font-black shrink-0">
+                € EUR
+              </button>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-500 uppercase mb-1.5">Who Paid?</label>
+              <div id="prePayerChips" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="goPreCard(0)" class="ios-spring py-3.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-extrabold">← Back</button>
+            <button type="button" onclick="goPreCard(2)" class="ios-spring btn-dark col-span-2 py-3.5 rounded-2xl text-sm font-extrabold">Next: Who's In →</button>
+          </div>
+        </div>
+
+        <!-- PRE-TRIP CARD 3: INCLUDED TRAVELERS & SAVE -->
+        <div class="swipe-slide ios-card p-5 flex flex-col justify-between min-h-[290px] space-y-3.5">
+          <span class="self-start px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">3 • Tap Who Is Included</span>
+
+          <div class="space-y-2">
+            <div id="preMemberToggles" class="grid grid-cols-5 gap-1.5"></div>
+            <p class="text-xs font-semibold text-slate-500 pt-1">Splits evenly among selected travelers automatically.</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="goPreCard(1)" class="ios-spring py-3.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-extrabold">← Back</button>
+            <button type="button" onclick="savePreTripBooking()" class="ios-spring btn-mint col-span-2 py-3.5 rounded-2xl text-sm font-black">
+              ✓ Save Booking
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <div id="preTripCards" class="space-y-2.5"></div>
+    </section>
+
+    <!-- VIEW 4: PIE CHARTS & SETTLEMENT -->
     <section id="view-settle" class="hidden view-enter space-y-3.5">
-      <!-- Hero Total Card -->
       <div class="ios-card p-5 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white space-y-2 border-white/20">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Total 10-Day + Pre-Trip</span>
@@ -344,14 +448,12 @@
       <div class="ios-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-base font-extrabold text-slate-900">Spending Breakdown</h3>
-          <!-- iOS Segmented Control for Pie Chart Mode -->
           <div class="bg-slate-100 p-1 rounded-xl flex text-[11px] font-extrabold">
             <button id="chartTabShare" onclick="switchPieMode('share')" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-sm">By Person</button>
             <button id="chartTabPaid" onclick="switchPieMode('paid')" class="px-2.5 py-1 rounded-lg text-slate-500">Who Paid</button>
             <button id="chartTabCat" onclick="switchPieMode('cat')" class="px-2.5 py-1 rounded-lg text-slate-500">Category</button>
           </div>
         </div>
-
         <div id="pieChartContainer" class="flex items-center justify-between gap-3 pt-1"></div>
       </div>
 
@@ -545,7 +647,7 @@
       [/cubierto|servicio/i, 'Cubierto (Table Cover)']
     ];
 
-    const LOCAL_KEY = 'spain_trip_ios_v6';
+    const LOCAL_KEY = 'spain_trip_swipe_v7';
 
     const INITIAL_DATA = {
       eurToAed: 3.9766,
@@ -603,11 +705,20 @@
     let globalCurrency = localStorage.getItem('spain_currency') || 'EUR';
     let firebaseUrl = (localStorage.getItem('spain_firebase_url') || '').replace(/\/$/, '');
     let selectedDay = 'ALL';
-    let pieMode = 'share'; // 'share', 'paid', 'cat'
-    let quickTotalMode = false;
+    let pieMode = 'share';
     let tripData = loadLocalData();
+
+    // Swipeable Bill Deck State
+    let billDay = 'Day 1';
+    let billPaidBy = activeUser;
+    let billCurrency = 'EUR';
     let draftRows = [{ name: '', qty: 1, price: '' }];
     let draftDefaultClaimers = ['ahmar', 'mehek', 'arya', 'vishnu', 'vasvi'];
+
+    // Swipeable Pre-Trip Deck State
+    let preCategory = '🏨 Hotel';
+    let prePaidBy = activeUser;
+    let preCurrency = 'EUR';
     let preSelectedMembers = ['ahmar', 'mehek', 'arya', 'vishnu', 'vasvi'];
 
     function haptic() {
@@ -720,8 +831,9 @@
     function selectActiveUser(id) {
       haptic();
       activeUser = id;
+      billPaidBy = id;
+      prePaidBy = id;
       localStorage.setItem('spain_active_user', id);
-      document.getElementById('inPaidBy').value = id;
       renderAll();
     }
 
@@ -756,6 +868,158 @@
           </button>
         `;
       }).join('');
+    }
+
+    // SWIPEABLE BILL DECK NAVIGATION & DOTS
+    const BILL_CARD_LABELS = [
+      'Card 1 of 4 • Snap or Tap Mode',
+      'Card 2 of 4 • Place, Day & Payer',
+      'Card 3 of 4 • Itemized Lines',
+      'Card 4 of 4 • Split & Post'
+    ];
+
+    function goBillCard(idx) {
+      haptic();
+      const deck = document.getElementById('billSwipeDeck');
+      const slides = deck.querySelectorAll('.swipe-slide');
+      if (slides[idx]) {
+        slides[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+      updateBillDeckDots(idx);
+    }
+
+    function onBillDeckScroll() {
+      const deck = document.getElementById('billSwipeDeck');
+      const slideW = deck.offsetWidth * 0.92;
+      const idx = Math.min(3, Math.max(0, Math.round(deck.scrollLeft / slideW)));
+      updateBillDeckDots(idx);
+    }
+
+    function updateBillDeckDots(activeIdx) {
+      document.getElementById('billDeckSubtitle').textContent = BILL_CARD_LABELS[activeIdx] || '';
+      const dots = document.getElementById('billDeckDots').children;
+      for (let i = 0; i < dots.length; i++) {
+        dots[i].className = i === activeIdx
+          ? 'w-6 h-2 rounded-full bg-white transition-all'
+          : 'w-2 h-2 rounded-full bg-white/35 transition-all';
+      }
+      if (activeIdx === 3) updateReviewPreview();
+    }
+
+    function toggleBillCurrencyInput() {
+      haptic();
+      billCurrency = billCurrency === 'EUR' ? 'AED' : 'EUR';
+      document.getElementById('card1CurrToggle').textContent = billCurrency === 'EUR' ? '€ EUR' : 'AED';
+      renderDraftRows();
+      updateReviewPreview();
+    }
+
+    function setMerchantPreset(label) {
+      haptic();
+      document.getElementById('inMerchant').value = label;
+      updateReviewPreview();
+    }
+
+    function onQuickTotalTyped() {
+      updateReviewPreview();
+    }
+
+    function renderBillChipControls() {
+      const days = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 8', 'Day 9', 'Day 10', 'Pre-Trip'];
+      document.getElementById('billDayChips').innerHTML = days.map(d => `
+        <button type="button" onclick="haptic(); billDay='${d}'; renderBillChipControls(); updateReviewPreview();" class="ios-spring px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap ${billDay === d ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}">
+          ${d}
+        </button>
+      `).join('');
+
+      document.getElementById('billPayerChips').innerHTML = PEOPLE.map(p => `
+        <button type="button" onclick="haptic(); billPaidBy='${p.id}'; renderBillChipControls(); updateReviewPreview();" class="ios-spring py-2 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${billPaidBy === p.id ? p.bg + ' text-white shadow-sm' : 'bg-slate-100 text-slate-500'}">
+          <span>${p.emoji}</span>
+          <span>${p.name}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('draftDefaultClaimers').innerHTML = PEOPLE.map(p => {
+        const on = draftDefaultClaimers.includes(p.id);
+        return `
+          <button type="button" onclick="toggleDraftDefaultClaimer('${p.id}')" class="ios-spring py-2.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${on ? p.bg + ' text-white shadow-sm' : 'bg-slate-100 text-slate-400'}">
+            <span>${p.emoji}</span>
+            <span>${p.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleDraftDefaultClaimer(id) {
+      haptic();
+      if (draftDefaultClaimers.includes(id)) {
+        draftDefaultClaimers = draftDefaultClaimers.filter(x => x !== id);
+      } else {
+        draftDefaultClaimers.push(id);
+      }
+      renderBillChipControls();
+      updateReviewPreview();
+    }
+
+    function selectAllDraftClaimers() {
+      haptic();
+      draftDefaultClaimers = PEOPLE.map(p => p.id);
+      renderBillChipControls();
+      updateReviewPreview();
+    }
+
+    function updateReviewPreview() {
+      const sym = billCurrency === 'AED' ? 'AED' : '€';
+      const payerName = PEOPLE.find(p => p.id === billPaidBy)?.name || 'Ahmar';
+      const title = document.getElementById('inMerchant').value.trim() || `${billDay} Expense`;
+      const quickVal = parseFloat(document.getElementById('quickTotalInput').value) || 0;
+      const itemsSum = draftRows.reduce((acc, r) => acc + ((Number(r.qty) || 1) * (parseFloat(r.price) || 0)), 0);
+      const displayTotal = itemsSum > 0 ? itemsSum : quickVal;
+
+      document.getElementById('reviewCardMeta').textContent = `${billDay} • Paid by ${payerName}`;
+      document.getElementById('reviewCardSplitCount').textContent = `${draftDefaultClaimers.length} people`;
+      document.getElementById('reviewCardTitle').textContent = title;
+      document.getElementById('draftTotalPill').textContent = `${sym} ${displayTotal.toFixed(2)}`;
+    }
+
+    // SWIPEABLE PRE-TRIP DECK NAVIGATION
+    const PRE_CARD_LABELS = [
+      'Card 1 of 3 • Booking Type & Name',
+      'Card 2 of 3 • Cost & Who Paid',
+      'Card 3 of 3 • Included Travelers'
+    ];
+
+    function goPreCard(idx) {
+      haptic();
+      const deck = document.getElementById('preSwipeDeck');
+      const slides = deck.querySelectorAll('.swipe-slide');
+      if (slides[idx]) {
+        slides[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+      updatePreDeckDots(idx);
+    }
+
+    function onPreDeckScroll() {
+      const deck = document.getElementById('preSwipeDeck');
+      const slideW = deck.offsetWidth * 0.92;
+      const idx = Math.min(2, Math.max(0, Math.round(deck.scrollLeft / slideW)));
+      updatePreDeckDots(idx);
+    }
+
+    function updatePreDeckDots(activeIdx) {
+      document.getElementById('preDeckSubtitle').textContent = PRE_CARD_LABELS[activeIdx] || '';
+      const dots = document.getElementById('preDeckDots').children;
+      for (let i = 0; i < dots.length; i++) {
+        dots[i].className = i === activeIdx
+          ? 'w-6 h-2 rounded-full bg-white transition-all'
+          : 'w-2 h-2 rounded-full bg-white/35 transition-all';
+      }
+    }
+
+    function togglePreCurrency() {
+      haptic();
+      preCurrency = preCurrency === 'EUR' ? 'AED' : 'EUR';
+      document.getElementById('preCurrBtn').textContent = preCurrency === 'EUR' ? '€ EUR' : 'AED';
     }
 
     // Bills & Claiming
@@ -886,58 +1150,7 @@
       }).join('');
     }
 
-    // ZERO-FATIGUE UPLOAD & BUILT-IN SPANISH OCR
-    function toggleQuickTotalMode() {
-      haptic();
-      quickTotalMode = !quickTotalMode;
-      document.getElementById('itemizedBox').classList.toggle('hidden', quickTotalMode);
-      document.getElementById('quickTotalBox').classList.toggle('hidden', !quickTotalMode);
-      const btn = document.getElementById('quickModeBtn');
-      btn.textContent = quickTotalMode ? '🧾 Itemize' : '⚡ Quick Total';
-      btn.className = quickTotalMode
-        ? 'ios-spring px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0'
-        : 'ios-spring px-3 py-2 rounded-xl bg-white text-slate-900 text-xs font-extrabold shadow-sm border border-slate-200 shrink-0';
-      updateQuickTotalPill();
-    }
-
-    function updateQuickTotalPill() {
-      const curr = document.getElementById('inCurrency').value;
-      const sym = curr === 'AED' ? 'AED' : '€';
-      if (quickTotalMode) {
-        const val = parseFloat(document.getElementById('quickTotalInput').value) || 0;
-        document.getElementById('draftTotalPill').textContent = `${sym} ${val.toFixed(2)}`;
-      } else {
-        renderDraftRows();
-      }
-    }
-
-    function toggleDraftDefaultClaimer(id) {
-      haptic();
-      if (draftDefaultClaimers.includes(id)) {
-        draftDefaultClaimers = draftDefaultClaimers.filter(x => x !== id);
-      } else {
-        draftDefaultClaimers.push(id);
-      }
-      renderDraftDefaultClaimers();
-    }
-
-    function selectAllDraftClaimers() {
-      haptic();
-      draftDefaultClaimers = PEOPLE.map(p => p.id);
-      renderDraftDefaultClaimers();
-    }
-
-    function renderDraftDefaultClaimers() {
-      document.getElementById('draftDefaultClaimers').innerHTML = PEOPLE.map(p => {
-        const on = draftDefaultClaimers.includes(p.id);
-        return `
-          <button type="button" onclick="toggleDraftDefaultClaimer('${p.id}')" class="ios-spring py-2 rounded-xl text-[11px] font-extrabold ${on ? p.bg + ' text-white shadow-sm' : 'bg-slate-100 text-slate-400'}">
-            ${p.name}
-          </button>
-        `;
-      }).join('');
-    }
-
+    // BUILT-IN SPANISH + ENGLISH OCR
     function enhanceSpanishName(raw) {
       let clean = raw.replace(/[€$*#_=]+/g, ' ').replace(/\s+/g, ' ').trim();
       for (const [regex, translated] of SPANISH_DICT) {
@@ -1050,30 +1263,28 @@
         }
 
         if (parsed.items.length > 0) {
-          if (quickTotalMode) toggleQuickTotalMode();
           draftRows = parsed.items;
           renderDraftRows();
           banner.className = 'rounded-2xl p-3 text-xs font-extrabold text-center bg-emerald-100 text-emerald-900';
-          banner.textContent = `✅ Extracted ${parsed.items.length} items! Tap Post Bill below.`;
+          banner.textContent = `✅ Extracted ${parsed.items.length} items! Swiping to review...`;
+          setTimeout(() => goBillCard(2), 600);
         } else if (parsed.detectedTotal > 0) {
-          if (!quickTotalMode) toggleQuickTotalMode();
           document.getElementById('quickTotalInput').value = parsed.detectedTotal.toFixed(2);
-          updateQuickTotalPill();
+          updateReviewPreview();
           banner.className = 'rounded-2xl p-3 text-xs font-extrabold text-center bg-emerald-100 text-emerald-900';
-          banner.textContent = `✅ Detected Total €${parsed.detectedTotal.toFixed(2)}! Tap Post Bill below.`;
+          banner.textContent = `✅ Detected Total €${parsed.detectedTotal.toFixed(2)}! Swipe to post.`;
+          setTimeout(() => goBillCard(3), 600);
         } else {
           banner.className = 'rounded-2xl p-3 text-xs font-extrabold text-center bg-amber-100 text-amber-900';
-          banner.textContent = '⚠️ Could not auto-read lines — use Quick Total or type items below.';
+          banner.textContent = '⚠️ Could not auto-read lines — enter total above or swipe to add items.';
         }
       } catch (err) {
         banner.className = 'rounded-2xl p-3 text-xs font-extrabold text-center bg-rose-100 text-rose-800';
-        banner.textContent = 'Photo scan failed — enter total or items below.';
+        banner.textContent = 'Photo scan failed — enter total above.';
       }
     }
 
     function renderDraftRows() {
-      const curr = document.getElementById('inCurrency').value;
-      const sym = curr === 'AED' ? 'AED' : '€';
       document.getElementById('draftRowsList').innerHTML = draftRows.map((r, i) => `
         <div class="grid grid-cols-12 gap-1.5 items-center">
           <input type="text" value="${r.name}" onchange="draftRows[${i}].name=this.value" placeholder="Item" class="col-span-6 bg-slate-100 rounded-xl px-2.5 py-2.5 text-sm font-bold outline-none" />
@@ -1082,11 +1293,7 @@
           <button type="button" onclick="draftRows.splice(${i},1); renderDraftRows()" class="col-span-1 text-rose-500 font-black text-base text-center">✕</button>
         </div>
       `).join('');
-
-      if (!quickTotalMode) {
-        const sum = draftRows.reduce((acc, r) => acc + ((Number(r.qty) || 1) * (parseFloat(r.price) || 0)), 0);
-        document.getElementById('draftTotalPill').textContent = `${sym} ${sum.toFixed(2)}`;
-      }
+      updateReviewPreview();
     }
 
     function addDraftRow() {
@@ -1097,62 +1304,57 @@
 
     function loadSampleSpanishTab() {
       haptic();
-      if (quickTotalMode) toggleQuickTotalMode();
       document.getElementById('inMerchant').value = 'Bar El Boquerón (Seville)';
-      document.getElementById('inDay').value = 'Day 2';
-      document.getElementById('inCurrency').value = 'EUR';
+      billDay = 'Day 2';
+      billCurrency = 'EUR';
+      document.getElementById('card1CurrToggle').textContent = '€ EUR';
       draftRows = [
         { name: 'Cañas (Draft Beers)', qty: 4, price: 3.20 },
         { name: 'Croquetas de Jamón (Croquettes)', qty: 2, price: 9.50 },
         { name: 'Calamares (Fried Calamari)', qty: 1, price: 14.80 }
       ];
+      renderBillChipControls();
       renderDraftRows();
+      goBillCard(2);
     }
 
     function saveNewBill() {
       haptic();
-      const day = document.getElementById('inDay').value;
-      const paidBy = document.getElementById('inPaidBy').value;
-      const currency = document.getElementById('inCurrency').value;
-      const merchant = document.getElementById('inMerchant').value.trim() || `${day} Expense`;
+      const merchant = document.getElementById('inMerchant').value.trim() || `${billDay} Expense`;
+      const quickVal = parseFloat(document.getElementById('quickTotalInput').value) || 0;
 
-      let items = [];
-      if (quickTotalMode) {
-        const val = parseFloat(document.getElementById('quickTotalInput').value);
-        if (!val || val <= 0) {
-          alert('Enter the total amount.');
-          return;
-        }
+      let items = draftRows
+        .filter(r => r.name.trim() && parseFloat(r.price) > 0)
+        .map((r, idx) => ({
+          id: `it-${Date.now()}-${idx}`,
+          name: r.name.trim(),
+          qty: Number(r.qty) || 1,
+          price: parseFloat(r.price),
+          claimedBy: [...draftDefaultClaimers]
+        }));
+
+      if (!items.length && quickVal > 0) {
         items = [{
           id: `it-${Date.now()}`,
           name: `${merchant} (Full Bill)`,
           qty: 1,
-          price: val,
+          price: quickVal,
           claimedBy: [...draftDefaultClaimers]
         }];
-      } else {
-        items = draftRows
-          .filter(r => r.name.trim() && parseFloat(r.price) > 0)
-          .map((r, idx) => ({
-            id: `it-${Date.now()}-${idx}`,
-            name: r.name.trim(),
-            qty: Number(r.qty) || 1,
-            price: parseFloat(r.price),
-            claimedBy: [...draftDefaultClaimers]
-          }));
       }
 
       if (!items.length) {
-        alert('Add at least one item or switch to Quick Total.');
+        alert('Enter a total on Card 1 or add an item on Card 3.');
+        goBillCard(0);
         return;
       }
 
       tripData.bills.unshift({
         id: `b-${Date.now()}`,
         merchant,
-        day,
-        paidBy,
-        currency,
+        day: billDay,
+        paidBy: billPaidBy,
+        currency: billCurrency,
         showAed: false,
         items
       });
@@ -1163,6 +1365,7 @@
       document.getElementById('scanBanner').classList.add('hidden');
       document.getElementById('rawOcrDrawer').classList.add('hidden');
       draftRows = [{ name: '', qty: 1, price: '' }];
+      goBillCard(0);
       goTab('bills');
     }
 
@@ -1179,24 +1382,22 @@
 
     function savePreTripBooking() {
       haptic();
-      const title = document.getElementById('preName').value.trim();
-      const type = document.getElementById('preType').value;
-      const paidBy = document.getElementById('prePayer').value;
-      const currency = document.getElementById('preCurr').value;
+      const title = document.getElementById('preName').value.trim() || preCategory.split(' ')[1];
       const amount = parseFloat(document.getElementById('preCost').value);
 
-      if (!title || !amount || amount <= 0 || !preSelectedMembers.length) {
-        alert('Enter title, amount, and at least 1 traveler.');
+      if (!amount || amount <= 0 || !preSelectedMembers.length) {
+        alert('Enter the booking amount on Card 2.');
+        goPreCard(1);
         return;
       }
 
       tripData.bills.unshift({
         id: `pre-${Date.now()}`,
-        merchant: `${type} • ${title}`,
+        merchant: `${preCategory} • ${title}`,
         day: 'Pre-Trip',
-        paidBy,
-        currency,
-        showAed: currency === 'AED',
+        paidBy: prePaidBy,
+        currency: preCurrency,
+        showAed: preCurrency === 'AED',
         items: [{
           id: `it-${Date.now()}`,
           name: `${title} (${preSelectedMembers.length} people)`,
@@ -1209,15 +1410,31 @@
       persistData();
       document.getElementById('preName').value = '';
       document.getElementById('preCost').value = '';
+      goPreCard(0);
       renderAll();
     }
 
     function renderPreTripSection() {
+      const types = ['🏨 Hotel', '🚄 Train', '🏟️ Stadium', '✈️ Transfer'];
+      document.getElementById('preTypeChips').innerHTML = types.map(t => `
+        <button type="button" onclick="haptic(); preCategory='${t}'; renderPreTripSection();" class="ios-spring py-2.5 px-1 rounded-2xl text-xs font-extrabold ${preCategory === t ? 'bg-slate-900 text-white shadow' : 'bg-slate-100 text-slate-600'}">
+          ${t}
+        </button>
+      `).join('');
+
+      document.getElementById('prePayerChips').innerHTML = PEOPLE.map(p => `
+        <button type="button" onclick="haptic(); prePaidBy='${p.id}'; renderPreTripSection();" class="ios-spring py-2 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${prePaidBy === p.id ? p.bg + ' text-white shadow-sm' : 'bg-slate-100 text-slate-500'}">
+          <span>${p.emoji}</span>
+          <span>${p.name}</span>
+        </button>
+      `).join('');
+
       document.getElementById('preMemberToggles').innerHTML = PEOPLE.map(p => {
         const on = preSelectedMembers.includes(p.id);
         return `
-          <button type="button" onclick="togglePreMember('${p.id}')" class="ios-spring py-2 rounded-xl text-[11px] font-extrabold ${on ? p.bg + ' text-white' : 'bg-slate-100 text-slate-400'}">
-            ${p.name}
+          <button type="button" onclick="togglePreMember('${p.id}')" class="ios-spring py-2.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-extrabold ${on ? p.bg + ' text-white shadow-sm' : 'bg-slate-100 text-slate-400'}">
+            <span>${p.emoji}</span>
+            <span>${p.name}</span>
           </button>
         `;
       }).join('');
@@ -1336,7 +1553,6 @@
       document.getElementById('grandTotalHero').textContent = fmtPlainEur(grandEur).split(' (')[0];
       document.getElementById('grandTotalSub').textContent = `${fmtPlainEur(grandEur)} • Avg: ${fmtPlainEur(onTripEur / 10).split(' (')[0]}/day`;
 
-      // Render Pie Chart based on active tab
       let slices = [];
       let centerLbl = 'Total';
       if (pieMode === 'share') {
@@ -1356,7 +1572,6 @@
       }
       document.getElementById('pieChartContainer').innerHTML = buildSvgDonut(slices, centerLbl, fmtShortEur(grandEur));
 
-      // Minimum Transfers
       const debtors = [];
       const creditors = [];
       PEOPLE.forEach(p => {
@@ -1389,7 +1604,6 @@
         `).join('')
         : `<div class="text-xs font-semibold text-slate-400">All settled up! Claim items on bills to calculate transfers.</div>`;
 
-      // Individual Paid vs Share Progress Bars
       const maxVal = Math.max(1, ...PEOPLE.map(p => Math.max(paid[p.id], share[p.id])));
       document.getElementById('memberStatsList').innerHTML = PEOPLE.map(p => {
         const net = paid[p.id] - share[p.id];
@@ -1412,7 +1626,6 @@
         `;
       }).join('');
 
-      // Daily Visual Bar Chart
       const allDays = ['Pre-Trip', 'Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 8', 'Day 9', 'Day 10'];
       const maxDay = Math.max(1, ...allDays.map(d => daySums[d] || 0));
       document.getElementById('dailyBarChart').innerHTML = allDays.map(d => {
@@ -1507,23 +1720,15 @@
       renderAll();
     }
 
-    function initSelects() {
-      const opts = PEOPLE.map(p => `<option value="${p.id}">${p.emoji} ${p.name}</option>`).join('');
-      document.getElementById('inPaidBy').innerHTML = opts;
-      document.getElementById('prePayer').innerHTML = opts;
-      document.getElementById('inPaidBy').value = activeUser;
-    }
-
     function renderAll() {
       renderTopBar();
       renderBillsFeed();
-      renderDraftDefaultClaimers();
+      renderBillChipControls();
       renderDraftRows();
       renderPreTripSection();
       renderSettleSection();
     }
 
-    initSelects();
     updateSyncBadge(Boolean(firebaseUrl));
     renderAll();
     refreshLiveFx();
