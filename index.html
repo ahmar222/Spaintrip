@@ -855,7 +855,7 @@
         </div>
       `).join('');
 
-      const validCount = draftRows.filter(r => r.name.trim() && parseFloat(r.price) > 0).length;
+      const validCount = draftRows.filter(r => r.name.trim() && !isNaN(parseFloat(r.price)) && parseFloat(r.price) !== 0).length;
       document.getElementById('itemizedToggleLabel').textContent = validCount > 0
         ? `${validCount} Itemized Lines Extracted`
         : 'Itemize Receipt Lines (Optional)';
@@ -884,7 +884,7 @@
       }
 
       let items = draftRows
-        .filter(r => r.name.trim() && parseFloat(r.price) > 0)
+        .filter(r => r.name.trim() && !isNaN(parseFloat(r.price)) && parseFloat(r.price) !== 0)
         .map((r, idx) => ({
           id: `it-${Date.now()}-${idx}`,
           name: r.name.trim(),
@@ -945,15 +945,21 @@
     }
 
     function parseSpanishReceiptText(text) {
-      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-      const ignoreWords = /(total|subtotal|iva|base imponible|cambio|efectivo|tarjeta|visa|mastercard|gracias|fecha|hora|mesa|camarero|nif|cif|factura|ticket|tel|calle|avda|plaza|madrid|barcelona|sevilla|valencia)/i;
+      let lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+      // If this is a Booking.com / hotel confirmation screenshot with "Price details", slice only that box!
+      const priceDetailsIdx = lines.findIndex(l => /price details|desglose del precio/i.test(l));
+      if (priceDetailsIdx !== -1) {
+        lines = lines.slice(priceDetailsIdx + 1);
+      }
+
+      const ignoreWords = /(subtotal|iva|base imponible|cambio|efectivo|tarjeta|visa|mastercard|gracias|fecha|hora|mesa|camarero|nif|cif|factura|ticket|tel|calle|avda|plaza|cancel|december|january|february|until|from|11:59|12:00|upcoming|total paid|payment info)/i;
 
       let merchant = '';
       for (const l of lines.slice(0, 4)) {
-        if (l.length >= 4 && !/\d{2}[\/\-]\d{2}/.test(l) && !/nif|cif|tel|cancel/i.test(l)) {
-          const cleaned = l.replace(/[^a-zA-Z0-9\sáéíóúñÁÉÍÓÚÑ&.-]/g, '').trim();
-          const words = cleaned.split(/\s+/);
-          const realWords = words.filter(w => w.length >= 3);
+        if (l.length >= 4 && !/\d{2}[\/\-]\d{2}/.test(l) && !/nif|cif|tel|cancel|price details/i.test(l)) {
+          const cleaned = l.replace(/^\d+\s+/, '').replace(/[€$]\s*\d+[.,]\d{2}.*$/, '').replace(/[^a-zA-Z0-9\sáéíóúñÁÉÍÓÚÑ&.-]/g, '').trim();
+          const realWords = cleaned.split(/\s+/).filter(w => w.length >= 3);
           if (realWords.length >= 1 && cleaned.length >= 4) {
             merchant = cleaned;
             break;
@@ -965,18 +971,26 @@
       let detectedTotal = 0;
 
       for (const line of lines) {
-        const priceMatch = line.match(/(\d{1,4}[.,]\d{2})\s*(?:€|eur|aed)?$/i);
-        if (!priceMatch) continue;
-        const val = parseFloat(priceMatch[1].replace(',', '.'));
-        if (!val || val <= 0 || val > 5000) continue;
-
-        if (/total/i.test(line) && !/subtotal/i.test(line)) {
-          detectedTotal = Math.max(detectedTotal, val);
+        // Stop scanning once we hit "Total Price" / "Total" summary line on booking confirmations
+        if (/^(total price|total cost|total\b)/i.test(line)) {
+          const totMatch = line.match(/(\d{1,4}[.,]\d{2})/);
+          if (totMatch) detectedTotal = parseFloat(totMatch[1].replace(',', '.'));
+          if (priceDetailsIdx !== -1) break;
           continue;
         }
+
+        // Match optional minus sign before currency/amount e.g. "- € 17.40" or "173.96"
+        const priceMatch = line.match(/(-)?\s*(?:€|eur|aed)?\s*(\d{1,4}[.,]\d{2})\s*(?:€|eur|aed)?$/i);
+        if (!priceMatch) continue;
+
+        const isNegative = Boolean(priceMatch[1]) || /will pay|discount|descuento|credit/i.test(line);
+        let val = parseFloat(priceMatch[2].replace(',', '.'));
+        if (!val || val <= 0 || val > 10000) continue;
+        if (isNegative) val = -val;
+
         if (ignoreWords.test(line)) continue;
 
-        let leftPart = line.slice(0, priceMatch.index).trim();
+        let leftPart = line.slice(0, priceMatch.index).replace(/[-–—]+\s*$/, '').trim();
         let qty = 1;
         const qtyMatch = leftPart.match(/^(\d{1,2})\s*[xX*]?\s+(.+)$/);
         if (qtyMatch) {
@@ -1009,7 +1023,20 @@
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
-          ctx.filter = 'grayscale(100%) contrast(155%) brightness(108%)';
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          // Detect dark-mode screenshot (like Booking.com / Gmail dark mode) and invert to black-on-white
+          const sample = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let lumSum = 0, count = 0;
+          for (let i = 0; i < sample.length; i += 64) {
+            lumSum += (sample[i] * 0.299 + sample[i+1] * 0.587 + sample[i+2] * 0.114);
+            count++;
+          }
+          const isDark = (lumSum / Math.max(1, count)) < 115;
+
+          ctx.filter = isDark
+            ? 'invert(100%) grayscale(100%) contrast(160%) brightness(108%)'
+            : 'grayscale(100%) contrast(155%) brightness(108%)';
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           resolve(canvas.toDataURL('image/png'));
         };
