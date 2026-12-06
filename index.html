@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spain 10-Day Trip Expense Splitter & AI Bill Scanner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+    .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- Top Navigation & Live FX Bar -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-600 via-amber-500 to-yellow-500 flex items-center justify-center text-white font-extrabold text-lg shadow">
+          ES
+        </div>
+        <div>
+          <h1 class="font-extrabold text-slate-900 text-base sm:text-lg leading-tight">Spain 10-Day Trip</h1>
+          <p class="text-xs text-slate-500">Ahmar • Mehek • Arya • Vishnu • Vasvi</p>
+        </div>
+      </div>
+
+      <!-- Live Google/FX Rate & Currency Toggle -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-900 px-3 py-1.5 rounded-xl text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="fxRateLabel">Live Rate: 1 EUR = 3.9766 AED</span>
+          <span class="text-emerald-600 hidden sm:inline">• Google/Live FX</span>
+          <button onclick="fetchLiveFxRate(true)" title="Refresh Live Rate" class="ml-1 p-1 hover:bg-emerald-100 rounded text-emerald-700">↻</button>
+          <button onclick="openFxModal()" title="Edit / Lock FX Rate" class="p-1 hover:bg-emerald-100 rounded text-emerald-700">✎</button>
+        </div>
+
+        <button id="globalCurrencyBtn" onclick="toggleGlobalCurrency()" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-900 text-white hover:bg-slate-800 transition">
+          Show All in AED (د.إ)
+        </button>
+      </div>
+    </div>
+
+    <!-- Active User Bar (Zero OTP Internal Switcher) -->
+    <div class="bg-slate-900 text-white px-4 py-2">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 overflow-x-auto py-0.5">
+          <span class="text-slate-400 font-medium whitespace-nowrap">Claiming as:</span>
+          <div id="userSwitcherPills" class="flex items-center gap-1.5"></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="mobileLookupInput" type="text" placeholder="Enter mobile no..." oninput="lookupByMobile(this.value)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-400 w-32 focus:outline-none focus:border-amber-400" />
+          <button id="adminToggleBtn" onclick="toggleAdminMode()" class="px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition whitespace-nowrap">
+            Admin / Scan
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-6">
+
+    <!-- Navigation Tabs -->
+    <nav class="grid grid-cols-4 gap-1.5 bg-slate-200/80 p-1.5 rounded-2xl text-xs sm:text-sm font-bold">
+      <button onclick="switchTab('bills')" id="tab-bills" class="tab-active py-2.5 px-2 rounded-xl transition text-center">🧾 Bills & Claim</button>
+      <button onclick="switchTab('scanner')" id="tab-scanner" class="py-2.5 px-2 rounded-xl text-slate-600 hover:text-slate-900 transition text-center">📸 AI Scan / Add</button>
+      <button onclick="switchTab('pretrip')" id="tab-pretrip" class="py-2.5 px-2 rounded-xl text-slate-600 hover:text-slate-900 transition text-center">🏨 Pre-Trip Paid</button>
+      <button onclick="switchTab('summary')" id="tab-summary" class="py-2.5 px-2 rounded-xl text-slate-600 hover:text-slate-900 transition text-center">📊 10-Day Settle</button>
+    </nav>
+
+    <!-- TAB 1: BILLS & LINE-ITEM CLAIMING -->
+    <section id="view-bills" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Trip Bills & Item Claiming</h2>
+          <p class="text-xs text-slate-500">Tap your name on any item you ate or shared. Toggle any bill to AED anytime.</p>
+        </div>
+        <select id="dayFilter" onchange="renderBills()" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-700">
+          <option value="ALL">All Days (Pre-Trip + Day 1–10)</option>
+          <option value="Pre-Trip">Pre-Trip Bookings</option>
+          <option value="Day 1">Day 1</option>
+          <option value="Day 2">Day 2</option>
+          <option value="Day 3">Day 3</option>
+          <option value="Day 4">Day 4</option>
+          <option value="Day 5">Day 5</option>
+          <option value="Day 6">Day 6</option>
+          <option value="Day 7">Day 7</option>
+          <option value="Day 8">Day 8</option>
+          <option value="Day 9">Day 9</option>
+          <option value="Day 10">Day 10</option>
+        </select>
+      </div>
+      <div id="billsList" class="space-y-4"></div>
+    </section>
+
+    <!-- TAB 2: AI SCANNER & MANUAL BILL ENTRY -->
+    <section id="view-scanner" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">AI Receipt Scanner (Spanish & Handwritten OCR)</h2>
+            <p class="text-xs text-slate-500">Reads handwritten Spanish notes, comma decimals (12,50 €), and translates items into English.</p>
+          </div>
+          <button onclick="loadSampleHandwrittenBill()" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-100">
+            ✍️ Load Sample Handwritten Spanish Bill
+          </button>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-5 text-center space-y-3 bg-slate-50">
+            <div class="text-3xl">📷</div>
+            <p class="text-xs font-semibold text-slate-700">Upload photo of restaurant bill, taxi receipt, or handwritten tab</p>
+            <input type="file" id="receiptFileInput" accept="image/*" onchange="handleReceiptUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer" />
+            <div id="scanStatus" class="text-xs font-semibold text-rose-600"></div>
+          </div>
+
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5">
+            <label class="block text-xs font-bold text-slate-700">Gemini API Key (for live receipt photo scanning)</label>
+            <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." onchange="saveApiKey(this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Stored locally in your browser. Extracts Spanish items, quantities, European comma prices, and translates them to English automatically.
+            </p>
+          </div>
+        </div>
+
+        <!-- Bill Header Form -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Place / Merchant</label>
+            <input id="billMerchant" type="text" placeholder="e.g. Taberna El Sur" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Trip Day</label>
+            <select id="billDay" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+              <option value="Day 1">Day 1</option>
+              <option value="Day 2">Day 2</option>
+              <option value="Day 3">Day 3</option>
+              <option value="Day 4">Day 4</option>
+              <option value="Day 5">Day 5</option>
+              <option value="Day 6">Day 6</option>
+              <option value="Day 7">Day 7</option>
+              <option value="Day 8">Day 8</option>
+              <option value="Day 9">Day 9</option>
+              <option value="Day 10">Day 10</option>
+              <option value="Pre-Trip">Pre-Trip</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Paid By</label>
+            <select id="billPaidBy" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Bill Currency</label>
+            <select id="billCurrency" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+              <option value="EUR">EUR (€)</option>
+              <option value="AED">AED (د.إ)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Editable Itemized Lines -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-800">Itemized Lines (Spanish + English)</span>
+            <button onclick="addDraftItemRow()" class="text-xs font-bold text-rose-600 hover:text-rose-700">+ Add Line Item</button>
+          </div>
+          <div id="draftItemsContainer" class="space-y-2"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
+          <div class="text-sm font-extrabold text-slate-900">
+            Draft Total: <span id="draftTotalDisplay">€0.00</span>
+          </div>
+          <button onclick="publishDraftBill()" class="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold hover:bg-rose-700 shadow">
+            Publish Bill for Claiming
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PRE-TRIP BOOKINGS (HOTELS, TRAINS, STADIUM TICKETS) -->
+    <section id="view-pretrip" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Add Pre-Trip Paid Bookings</h2>
+          <p class="text-xs text-slate-500">Log hotels, Renfe high-speed trains, and stadium tickets already paid before flying.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Booking Title</label>
+            <input id="preTitle" type="text" placeholder="e.g. Madrid Hotel / Bernabéu Tickets" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+            <select id="preCategory" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+              <option value="Hotel">🏨 Hotel / Airbnb</option>
+              <option value="Train">🚄 Train (Renfe / AVE)</option>
+              <option value="Stadium">🏟️ Stadium / Attraction Tickets</option>
+              <option value="Flight/Transfer">✈️ Flight / Transfer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Who Paid?</label>
+            <select id="prePaidBy" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Total Amount</label>
+            <input id="preAmount" type="number" step="0.01" placeholder="450.00" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Currency</label>
+            <select id="preCurrency" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+              <option value="EUR">EUR (€)</option>
+              <option value="AED">AED (د.إ)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Split Between</label>
+            <div id="preSplitCheckboxes" class="flex flex-wrap gap-1.5 pt-1"></div>
+          </div>
+        </div>
+
+        <button onclick="addPreTripExpense()" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-slate-800">
+          + Add Pre-Trip Booking
+        </button>
+      </div>
+
+      <div id="preTripList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: DAILY & 10-DAY SUMMARY + SETTLEMENT -->
+    <section id="view-summary" class="hidden space-y-5">
+      <!-- Top KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="summaryKpis"></div>
+
+      <!-- Who Owes Whom (Minimum Transfers) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Who Owes What to Whom</h3>
+            <p class="text-xs text-slate-500">Simplified minimum transfers across Pre-Trip + all 10 days</p>
+          </div>
+          <span id="summaryRateBadge" class="text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg"></span>
+        </div>
+        <div id="settlementTransfers" class="space-y-2"></div>
+      </div>
+
+      <!-- Each Person's Share Breakdown -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h3 class="text-base font-extrabold text-slate-900">Each Person's Total Paid vs. Claimed Share</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500">
+                <th class="py-2">Traveler</th>
+                <th class="py-2">Total Paid</th>
+                <th class="py-2">Claimed Share</th>
+                <th class="py-2">Net Balance</th>
+              </tr>
+            </thead>
+            <tbody id="personShareTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Daily Spending Breakdown -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h3 class="text-base font-extrabold text-slate-900">Daily Spending Breakdown (Pre-Trip & Day 1–10)</h3>
+        <div id="dailyBreakdownList" class="grid sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Backup / Export JSON -->
+      <div class="bg-slate-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-slate-600">
+          <strong>Share Trip Data:</strong> Export JSON to send via WhatsApp or reset sample data.
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportTripJson()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50">Export JSON</button>
+          <label class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50 cursor-pointer">
+            Import JSON
+            <input type="file" accept=".json" onchange="importTripJson(event)" class="hidden" />
+          </label>
+          <button onclick="resetToDefaultData()" class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200">Reset Demo</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FX Rate Edit Modal -->
+  <div id="fxModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <h3 class="text-base font-extrabold text-slate-900">EUR → AED Exchange Rate</h3>
+      <p class="text-xs text-slate-500">Live rate is fetched automatically from Google/FX feeds. You can also lock a custom card rate below.</p>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">1 EUR in AED</label>
+        <input id="manualFxInput" type="number" step="0.0001" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeFxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button onclick="saveManualFx()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">Apply Rate</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MEMBERS = [
+      { id: 'ahmar', name: 'Ahmar', mobile: '0501111111', color: 'bg-indigo-600' },
+      { id: 'mehek', name: 'Mehek', mobile: '0502222222', color: 'bg-rose-600' },
+      { id: 'arya', name: 'Arya', mobile: '0503333333', color: 'bg-emerald-600' },
+      { id: 'vishnu', name: 'Vishnu', mobile: '0504444444', color: 'bg-amber-600' },
+      { id: 'vasvi', name: 'Vasvi', mobile: '0505555555', color: 'bg-purple-600' }
+    ];
+
+    const STORAGE_KEY = 'spain_trip_splitter_v2';
+
+    const DEFAULT_STATE = {
+      activeUserId: 'ahmar',
+      adminMode: true,
+      globalCurrency: 'EUR', // 'EUR' or 'AED'
+      eurToAed: 3.9766,
+      fxSource: 'Google/Live FX',
+      fxUpdatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      bills: [
+        {
+          id: 'pre-1',
+          merchant: 'Hotel Riu Plaza España (Madrid - 4 Nights)',
+          day: 'Pre-Trip',
+          category: 'Hotel',
+          paidBy: 'ahmar',
+          currency: 'EUR',
+          showInAed: false,
+          items: [
+            { id: 'i-101', name: '2 Double Rooms + 1 Single Room (Pre-paid)', qty: 1, price: 1150.00, claimedBy: ['ahmar', 'mehek', 'arya', 'vishnu', 'vasvi'] }
+          ]
+        },
+        {
+          id: 'pre-2',
+          merchant: 'Renfe AVE High-Speed Train (Madrid → Barcelona)',
+          day: 'Pre-Trip',
+          category: 'Train',
+          paidBy: 'vishnu',
+          currency: 'EUR',
+          showInAed: false,
+          items: [
+            { id: 'i-102', name: '5x AVE Elige Confort Tickets', qty: 5, price: 68.00, claimedBy: ['ahmar', 'mehek', 'arya', 'vishnu', 'vasvi'] }
+          ]
+        },
+        {
+          id: 'pre-3',
+          merchant: 'Santiago Bernabéu Stadium Tour & Match Tickets',
+          day: 'Pre-Trip',
+          category: 'Stadium',
+          paidBy: 'mehek',
+          currency: 'AED',
+          showInAed: true,
+          items: [
+            { id: 'i-103', name: 'Stadium VIP Entry x4 (Ahmar, Mehek, Vishnu, Arya)', qty: 4, price: 460.00, claimedBy: ['ahmar', 'mehek', 'vishnu', 'arya'] }
+          ]
+        },
+        {
+          id: 'bill-1',
+          merchant: 'Taberna La Carmela (Madrid Tapas)',
+          day: 'Day 1',
+          category: 'Food',
+          paidBy: 'ahmar',
+          currency: 'EUR',
+          showInAed: false,
+          items: [
+            { id: 'i-201', name: 'Patatas Bravas (Spicy Potatoes)', qty: 2, price: 7.50, claimedBy: ['ahmar', 'mehek', 'arya', 'vishnu', 'vasvi'] },
+            { id: 'i-202', name: 'Paella de Mariscos (Seafood Paella)', qty: 1, price: 36.00, claimedBy: ['ahmar', 'vishnu', 'arya'] },
+            { id: 'i-203', name: 'Tortilla Española (Spanish Omelette)', qty: 2, price: 8.00, claimedBy: ['mehek', 'vasvi'] },
+            { id: 'i-204', name: 'Sangría Jarra (Pitcher)', qty: 1, price: 18.50, claimedBy: ['ahmar', 'vishnu', 'vasvi'] }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let draftItems = [
+      { name: 'Café con Leche (Coffee with Milk)', qty: 2, price: 3.20 },
+      { name: 'Churros con Chocolate', qty: 2, price: 6.50 }
+    ];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // Currency Helpers
+    function toEur(amount, currency) {
+      return currency === 'AED' ? amount / state.eurToAed : amount;
+    }
+
+    function toAed(amount, currency) {
+      return currency === 'EUR' ? amount * state.eurToAed : amount;
+    }
+
+    function formatMoney(amountInOrig, origCurrency, forceAed = false) {
+      const useAed = state.globalCurrency === 'AED' || forceAed;
+      const eurVal = toEur(amountInOrig, origCurrency);
+      const aedVal = toAed(amountInOrig, origCurrency);
+      if (useAed) {
+        return `AED ${aedVal.toFixed(2)} <span class="text-[11px] font-normal text-slate-400">(€${eurVal.toFixed(2)})</span>`;
+      }
+      return `€${eurVal.toFixed(2)} <span class="text-[11px] font-normal text-slate-400">(AED ${aedVal.toFixed(2)})</span>`;
+    }
+
+    function formatPlain(eurVal) {
+      const aedVal = eurVal * state.eurToAed;
+      if (state.globalCurrency === 'AED') {
+        return `AED ${aedVal.toFixed(2)} (€${eurVal.toFixed(2)})`;
+      }
+      return `€${eurVal.toFixed(2)} (AED ${aedVal.toFixed(2)})`;
+    }
+
+    // Live Google/FX Rate Fetcher
+    async function fetchLiveFxRate(notify = false) {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/EUR');
+        const data = await res.json();
+        if (data && data.rates && data.rates.AED) {
+          state.eurToAed = Number(data.rates.AED.toFixed(4));
+          state.fxSource = 'Google/Live FX';
+          state.fxUpdatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          saveState();
+          renderAll();
+          if (notify) alert(`Updated Live Rate: 1 EUR = ${state.eurToAed} AED`);
+        }
+      } catch (err) {
+        if (notify) alert('Using cached live rate: 1 EUR = ' + state.eurToAed + ' AED');
+      }
+    }
+
+    function openFxModal() {
+      document.getElementById('manualFxInput').value = state.eurToAed;
+      document.getElementById('fxModal').classList.remove('hidden');
+    }
+
+    function closeFxModal() {
+      document.getElementById('fxModal').classList.add('hidden');
+    }
+
+    function saveManualFx() {
+      const val = parseFloat(document.getElementById('manualFxInput').value);
+      if (val && val > 0) {
+        state.eurToAed = Number(val.toFixed(4));
+        state.fxSource = 'Custom Locked Rate';
+        state.fxUpdatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveState();
+        renderAll();
+      }
+      closeFxModal();
+    }
+
+    function toggleGlobalCurrency() {
+      state.globalCurrency = state.globalCurrency === 'EUR' ? 'AED' : 'EUR';
+      saveState();
+      renderAll();
+    }
+
+    // User Switcher & Zero-OTP Mobile Lookup
+    function setActiveUser(id) {
+      state.activeUserId = id;
+      saveState();
+      renderAll();
+    }
+
+    function lookupByMobile(val) {
+      const clean = val.trim();
+      if (!clean) return;
+      const found = MEMBERS.find(m => m.mobile.includes(clean) || m.name.toLowerCase().startsWith(clean.toLowerCase()));
+      if (found) {
+        setActiveUser(found.id);
+      }
+    }
+
+    function toggleAdminMode() {
+      state.adminMode = !state.adminMode;
+      saveState();
+      renderAll();
+    }
+
+    // Tab Navigation
+    function switchTab(tabName) {
+      ['bills', 'scanner', 'pretrip', 'summary'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      renderAll();
+    }
+
+    // Render User Pills & Header
+    function renderHeader() {
+      document.getElementById('fxRateLabel').textContent = `Live Rate: 1 EUR = ${state.eurToAed} AED (${state.fxUpdatedAt})`;
+      const gBtn = document.getElementById('globalCurrencyBtn');
+      gBtn.textContent = state.globalCurrency === 'EUR' ? 'Show All in AED (د.إ)' : 'Show All in EUR (€)';
+      gBtn.className = state.globalCurrency === 'AED'
+        ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition'
+        : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition';
+
+      const container = document.getElementById('userSwitcherPills');
+      container.innerHTML = MEMBERS.map(m => {
+        const active = m.id === state.activeUserId;
+        return `<button onclick="setActiveUser('${m.id}')" class="px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap ${active ? 'bg-white text-slate-900 shadow' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
+          ${m.name}
+        </button>`;
+      }).join('');
+
+      const adminBtn = document.getElementById('adminToggleBtn');
+      adminBtn.textContent = state.adminMode ? 'Admin Mode: ON' : 'Admin Mode: OFF';
+    }
+
+    // Claiming Logic
+    function toggleClaimItem(billId, itemId, memberId = state.activeUserId) {
+      const bill = state.bills.find(b => b.id === billId);
+      if (!bill) return;
+      const item = bill.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (item.claimedBy.includes(memberId)) {
+        item.claimedBy = item.claimedBy.filter(id => id !== memberId);
+      } else {
+        item.claimedBy.push(memberId);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function splitBillEqually(billId) {
+      const bill = state.bills.find(b => b.id === billId);
+      if (!bill) return;
+      const allIds = MEMBERS.map(m => m.id);
+      bill.items.forEach(item => {
+        item.claimedBy = [...allIds];
+      });
+      saveState();
+      renderAll();
+    }
+
+    function toggleBillCurrency(billId) {
+      const bill = state.bills.find(b => b.id === billId);
+      if (!bill) return;
+      bill.showInAed = !bill.showInAed;
+      saveState();
+      renderBills();
+    }
+
+    function deleteBill(billId) {
+      if (!confirm('Delete this bill?')) return;
+      state.bills = state.bills.filter(b => b.id !== billId);
+      saveState();
+      renderAll();
+    }
+
+    // Render Bills Feed
+    function renderBills() {
+      const filter = document.getElementById('dayFilter').value;
+      const list = document.getElementById('billsList');
+      const filtered = state.bills.filter(b => filter === 'ALL' || b.day === filter);
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-500 border border-slate-200">No bills recorded for ${filter} yet.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(bill => {
+        const payer = MEMBERS.find(m => m.id === bill.paidBy)?.name || bill.paidBy;
+        const billTotalOrig = bill.items.reduce((acc, it) => acc + (it.qty * it.price), 0);
+        const forceAed = bill.showInAed || state.globalCurrency === 'AED';
+
+        const itemsHtml = bill.items.map(item => {
+          const lineTotal = item.qty * item.price;
+          const isClaimedByMe = item.claimedBy.includes(state.activeUserId);
+          const perPersonOrig = item.claimedBy.length ? (lineTotal / item.claimedBy.length) : 0;
+
+          const memberChips = MEMBERS.map(m => {
+            const claimed = item.claimedBy.includes(m.id);
+            return `<button onclick="toggleClaimItem('${bill.id}', '${item.id}', '${m.id}')" class="px-2 py-0.5 rounded-md text-[11px] font-bold transition ${claimed ? m.color + ' text-white' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}">
+              ${m.name}
+            </button>`;
+          }).join('');
+
+          return `
+            <div class="p-3 rounded-xl border ${isClaimedByMe ? 'border-rose-200 bg-rose-50/30' : 'border-slate-100 bg-slate-50/50'} space-y-2">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span class="font-bold text-xs sm:text-sm text-slate-900">${item.qty}x ${item.name}</span>
+                  <div class="text-[11px] text-slate-500">
+                    ${item.claimedBy.length ? `Split ${item.claimedBy.length} ways • Each: ${formatMoney(perPersonOrig, bill.currency, forceAed)}` : '<span class="text-amber-600 font-bold">Unclaimed — tap names below</span>'}
+                  </div>
+                </div>
+                <div class="text-right font-extrabold text-xs sm:text-sm text-slate-900">
+                  ${formatMoney(lineTotal, bill.currency, forceAed)}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex flex-wrap gap-1">${memberChips}</div>
+                <button onclick="toggleClaimItem('${bill.id}', '${item.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${isClaimedByMe ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'}">
+                  ${isClaimedByMe ? '✓ Claimed by Me' : '+ Claim Mine'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-extrabold uppercase">${bill.day}</span>
+                  <span class="text-xs font-semibold text-slate-500">Paid by <strong class="text-slate-800">${payer}</strong></span>
+                </div>
+                <h3 class="font-extrabold text-base text-slate-900 mt-1">${bill.merchant}</h3>
+              </div>
+              <div class="text-right space-y-1">
+                <div class="text-base font-extrabold text-slate-900">${formatMoney(billTotalOrig, bill.currency, forceAed)}</div>
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  <button onclick="toggleBillCurrency('${bill.id}')" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold hover:bg-emerald-100">
+                    ${forceAed ? 'Show in €' : 'Convert to AED'}
+                  </button>
+                  <button onclick="splitBillEqually('${bill.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200">
+                    Split All 5
+                  </button>
+                  ${state.adminMode ? `<button onclick="deleteBill('${bill.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold hover:bg-rose-100">Delete</button>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="space-y-2">${itemsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Scanner & Draft Items Logic
+    function populateSelects() {
+      const options = MEMBERS.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+      document.getElementById('billPaidBy').innerHTML = options;
+      document.getElementById('prePaidBy').innerHTML = options;
+      document.getElementById('geminiApiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
+
+      document.getElementById('preSplitCheckboxes').innerHTML = MEMBERS.map(m => `
+        <label class="inline-flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer">
+          <input type="checkbox" value="${m.id}" checked class="pre-split-cb accent-slate-900" />
+          ${m.name}
+        </label>
+      `).join('');
+    }
+
+    function saveApiKey(key) {
+      localStorage.setItem('gemini_api_key', key.trim());
+    }
+
+    function renderDraftItems() {
+      const container = document.getElementById('draftItemsContainer');
+      const curr = document.getElementById('billCurrency').value;
+      const sym = curr === 'AED' ? 'AED' : '€';
+
+      container.innerHTML = draftItems.map((it, idx) => `
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <input type="text" value="${it.name}" onchange="updateDraftItem(${idx}, 'name', this.value)" placeholder="Item name (Spanish + English)" class="col-span-6 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold" />
+          <input type="number" value="${it.qty}" min="1" onchange="updateDraftItem(${idx}, 'qty', this.value)" class="col-span-2 border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-semibold text-center" />
+          <input type="number" step="0.01" value="${it.price}" onchange="updateDraftItem(${idx}, 'price', this.value)" class="col-span-3 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-right" />
+          <button onclick="removeDraftItem(${idx})" class="col-span-1 text-rose-500 font-bold text-xs text-center">✕</button>
+        </div>
+      `).join('');
+
+      const total = draftItems.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
+      document.getElementById('draftTotalDisplay').textContent = `${sym} ${total.toFixed(2)}`;
+    }
+
+    function updateDraftItem(idx, field, val) {
+      draftItems[idx][field] = field === 'name' ? val : parseFloat(val) || 0;
+      renderDraftItems();
+    }
+
+    function addDraftItemRow() {
+      draftItems.push({ name: '', qty: 1, price: 0 });
+      renderDraftItems();
+    }
+
+    function removeDraftItem(idx) {
+      draftItems.splice(idx, 1);
+      renderDraftItems();
+    }
+
+    function loadSampleHandwrittenBill() {
+      document.getElementById('billMerchant').value = 'Bar El Boquerón (Handwritten Tab - Seville)';
+      document.getElementById('billDay').value = 'Day 3';
+      document.getElementById('billCurrency').value = 'EUR';
+      draftItems = [
+        { name: 'Cañas de Cerveza (Draft Beers)', qty: 4, price: 3.20 },
+        { name: 'Croquetas de Jamón (Ham Croquettes)', qty: 2, price: 9.50 },
+        { name: 'Calamares a la Romana (Fried Calamari)', qty: 1, price: 14.80 },
+        { name: 'Pan con Tomate (Tomato Bread)', qty: 3, price: 2.50 }
+      ];
+      renderDraftItems();
+    }
+
+    async function handleReceiptUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const apiKey = localStorage.getItem('gemini_api_key');
+      const statusEl = document.getElementById('scanStatus');
+
+      if (!apiKey) {
+        statusEl.textContent = 'Enter your Gemini API key on the right first, or edit items manually below.';
+        return;
+      }
+
+      statusEl.textContent = 'Scanning Spanish/handwritten bill with Gemini Vision...';
+      try {
+        const base64 = await toBase64(file);
+        const prompt = `Extract all line items from this receipt (which may be handwritten or printed in Spanish with comma decimals like 12,50). Return ONLY valid JSON with keys: "merchant" (string), "currency" ("EUR" or "AED"), and "items" (array of {"name": "Spanish Name (English Translation)", "qty": number, "price": unit_price_number}).`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: file.type, data: base64.split(',')[1] } }
+              ]
+            }]
+          })
+        });
+
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = text.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        if (parsed.merchant) document.getElementById('billMerchant').value = parsed.merchant;
+        if (parsed.currency) document.getElementById('billCurrency').value = parsed.currency;
+        if (Array.isArray(parsed.items) && parsed.items.length) {
+          draftItems = parsed.items;
+          renderDraftItems();
+        }
+        statusEl.textContent = '✓ Bill scanned and translated! Review items below and publish.';
+      } catch (err) {
+        statusEl.textContent = 'Scan failed — check API key or enter items manually below.';
+      }
+    }
+
+    function toBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+      });
+    }
+
+    function publishDraftBill() {
+      const merchant = document.getElementById('billMerchant').value.trim() || 'Spain Expense';
+      const day = document.getElementById('billDay').value;
+      const paidBy = document.getElementById('billPaidBy').value;
+      const currency = document.getElementById('billCurrency').value;
+
+      const validItems = draftItems.filter(i => i.name.trim() && i.price > 0).map((i, idx) => ({
+        id: 'item-' + Date.now() + '-' + idx,
+        name: i.name.trim(),
+        qty: Number(i.qty) || 1,
+        price: Number(i.price),
+        claimedBy: []
+      }));
+
+      if (!validItems.length) {
+        alert('Add at least one valid item with a price.');
+        return;
+      }
+
+      state.bills.unshift({
+        id: 'bill-' + Date.now(),
+        merchant,
+        day,
+        category: 'Food/Trip',
+        paidBy,
+        currency,
+        showInAed: false,
+        items: validItems
+      });
+
+      saveState();
+      draftItems = [{ name: '', qty: 1, price: 0 }];
+      document.getElementById('billMerchant').value = '';
+      renderDraftItems();
+      switchTab('bills');
+    }
+
+    // Pre-Trip Bookings
+    function addPreTripExpense() {
+      const title = document.getElementById('preTitle').value.trim();
+      const category = document.getElementById('preCategory').value;
+      const paidBy = document.getElementById('prePaidBy').value;
+      const amount = parseFloat(document.getElementById('preAmount').value);
+      const currency = document.getElementById('preCurrency').value;
+      const claimedBy = Array.from(document.querySelectorAll('.pre-split-cb:checked')).map(cb => cb.value);
+
+      if (!title || !amount || amount <= 0) {
+        alert('Please enter booking title and amount.');
+        return;
+      }
+
+      state.bills.unshift({
+        id: 'pre-' + Date.now(),
+        merchant: title,
+        day: 'Pre-Trip',
+        category,
+        paidBy,
+        currency,
+        showInAed: currency === 'AED',
+        items: [{
+          id: 'item-' + Date.now(),
+          name: `${category} Booking (${claimedBy.length} people)`,
+          qty: 1,
+          price: amount,
+          claimedBy
+        }]
+      });
+
+      saveState();
+      document.getElementById('preTitle').value = '';
+      document.getElementById('preAmount').value = '';
+      renderAll();
+    }
+
+    function renderPreTripList() {
+      const preBills = state.bills.filter(b => b.day === 'Pre-Trip');
+      const container = document.getElementById('preTripList');
+      container.innerHTML = preBills.map(b => {
+        const payer = MEMBERS.find(m => m.id === b.paidBy)?.name || b.paidBy;
+        const total = b.items.reduce((s, i) => s + i.qty * i.price, 0);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${b.category || 'Pre-Trip'}</span>
+              <h4 class="font-extrabold text-sm text-slate-900 mt-1">${b.merchant}</h4>
+              <p class="text-xs text-slate-500">Paid by <strong>${payer}</strong></p>
+            </div>
+            <div class="text-right">
+              <div class="font-extrabold text-sm text-slate-900">${formatMoney(total, b.currency)}</div>
+              <button onclick="deleteBill('${b.id}')" class="text-[11px] font-bold text-rose-600 hover:underline mt-1">Remove</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 10-Day Summary & Debt Simplification
+    function renderSummary() {
+      const paidEur = {};
+      const shareEur = {};
+      MEMBERS.forEach(m => { paidEur[m.id] = 0; shareEur[m.id] = 0; });
+
+      let totalTripEur = 0;
+      let unclaimedEur = 0;
+      const dailyTotalsEur = {};
+
+      state.bills.forEach(bill => {
+        let billEur = 0;
+        bill.items.forEach(item => {
+          const itemEur = toEur(item.qty * item.price, bill.currency);
+          billEur += itemEur;
+          if (item.claimedBy.length > 0) {
+            const perHead = itemEur / item.claimedBy.length;
+            item.claimedBy.forEach(uid => {
+              if (shareEur[uid] !== undefined) shareEur[uid] += perHead;
+            });
+          } else {
+            unclaimedEur += itemEur;
+          }
+        });
+        totalTripEur += billEur;
+        if (paidEur[bill.paidBy] !== undefined) paidEur[bill.paidBy] += billEur;
+        dailyTotalsEur[bill.day] = (dailyTotalsEur[bill.day] || 0) + billEur;
+      });
+
+      document.getElementById('summaryRateBadge').textContent = `1 EUR = ${state.eurToAed} AED (${state.fxSource})`;
+
+      document.getElementById('summaryKpis').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Total 10-Day + Pre-Trip</div>
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">${formatPlain(totalTripEur)}</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">On-Trip Daily Avg (10d)</div>
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">${formatPlain((totalTripEur - (dailyTotalsEur['Pre-Trip'] || 0)) / 10)}</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Total Bills Logged</div>
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">${state.bills.length} Bills</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Unclaimed Items</div>
+          <div class="text-sm sm:text-base font-extrabold ${unclaimedEur > 0 ? 'text-amber-600' : 'text-emerald-600'} mt-1">${formatPlain(unclaimedEur)}</div>
+        </div>
+      `;
+
+      // Person Table
+      document.getElementById('personShareTable').innerHTML = MEMBERS.map(m => {
+        const p = paidEur[m.id];
+        const s = shareEur[m.id];
+        const net = p - s;
+        return `
+          <tr>
+            <td class="py-2.5 font-extrabold text-slate-900">${m.name}</td>
+            <td class="py-2.5 font-semibold text-slate-700">${formatPlain(p)}</td>
+            <td class="py-2.5 font-semibold text-slate-700">${formatPlain(s)}</td>
+            <td class="py-2.5 font-extrabold ${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+              ${net >= 0 ? '+' : ''}${formatPlain(net)}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Minimum Transfer Simplifier
+      const debtors = [];
+      const creditors = [];
+      MEMBERS.forEach(m => {
+        const net = Number((paidEur[m.id] - shareEur[m.id]).toFixed(2));
+        if (net < -0.01) debtors.push({ name: m.name, amt: -net });
+        else if (net > 0.01) creditors.push({ name: m.name, amt: net });
+      });
+
+      const transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amt, creditors[j].amt);
+        transfers.push({ from: debtors[i].name, to: creditors[j].name, eur: pay });
+        debtors[i].amt -= pay;
+        creditors[j].amt -= pay;
+        if (debtors[i].amt < 0.01) i++;
+        if (creditors[j].amt < 0.01) j++;
+      }
+
+      const transfersEl = document.getElementById('settlementTransfers');
+      if (!transfers.length) {
+        transfersEl.innerHTML = `<div class="text-xs text-slate-500 py-2">All settled up! Claim items on bills to compute transfers.</div>`;
+      } else {
+        transfersEl.innerHTML = transfers.map(t => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs">
+            <div>
+              <span class="font-extrabold text-rose-600">${t.from}</span>
+              <span class="text-slate-500 mx-1.5">pays →</span>
+              <span class="font-extrabold text-emerald-700">${t.to}</span>
+            </div>
+            <div class="font-extrabold text-slate-900">${formatPlain(t.eur)}</div>
+          </div>
+        `).join('');
+      }
+
+      // Daily Breakdown
+      const orderedDays = ['Pre-Trip', 'Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 8', 'Day 9', 'Day 10'];
+      document.getElementById('dailyBreakdownList').innerHTML = orderedDays.map(d => {
+        const val = dailyTotalsEur[d] || 0;
+        return `
+          <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs">
+            <span class="font-bold text-slate-700">${d}</span>
+            <span class="font-extrabold text-slate-900">${formatPlain(val)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Export / Import / Reset
+    function exportTripJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'spain-10day-trip-backup.json';
+      a.click();
+    }
+
+    function importTripJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          state = JSON.parse(e.target.result);
+          saveState();
+          renderAll();
+          alert('Trip data imported!');
+        } catch (err) {
+          alert('Invalid JSON file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDefaultData() {
+      if (!confirm('Reset to initial demo bills?')) return;
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      renderAll();
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderBills();
+      renderDraftItems();
+      renderPreTripList();
+      renderSummary();
+    }
+
+    // Init
+    populateSelects();
+    renderAll();
+    fetchLiveFxRate(false);
+  </script>
+</body>
+</html>
